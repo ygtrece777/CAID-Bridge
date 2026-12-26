@@ -1,0 +1,18 @@
+[
+ [
+  "tiiuae/falcon-7b",
+  "ec89142b67d748a1865ea4451372db8313ada0d8"
+ ],
+ [
+  "tiiuae/falcon-7b-instruct",
+  "8782b5c5d8c9290412416618f36a133653e85285"
+ ],
+ [
+  "HuggingFaceTB/SmolLM2-1.7B",
+  "effd688a12921b4cc83e3312b6feb579f70f9c71"
+ ],
+ [
+  "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+  "31b70e2e869a7173562077fd711b654946d38674"
+ ]
+]

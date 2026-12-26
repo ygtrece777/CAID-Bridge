@@ -1,0 +1,11 @@
+generator,rule,auc,fp1,tp1,fp5,tp5
+Gemini,S,42.626953125,1,0,3,0
+Gemini,D,93.017578125,1,29,5,45
+Gemini,Slower,46.826171875,,,,
+Gemini,Dlower,74.462890625,,,,
+Gemini,caps,89.31884765625,,,,
+Qwen,S,67.8466796875,0,0,1,0
+Qwen,D,82.080078125,3,10,4,29
+Qwen,Slower,71.2158203125,,,,
+Qwen,Dlower,56.1279296875,,,,
+Qwen,caps,91.357421875,,,,

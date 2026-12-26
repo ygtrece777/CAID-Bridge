@@ -1,0 +1,5 @@
+id,domain,role,panel,label
+z0,news,test,syntheticA,0
+z1,news,test,syntheticA,1
+z2,unknown,test,syntheticB,0
+z3,unknown,test,syntheticB,1

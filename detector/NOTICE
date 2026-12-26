@@ -1,0 +1,4 @@
+This evaluation bundle includes two unmodified SmolLM2 checkpoints, configurations and tokenizers from Hugging Face (HuggingFaceTB), licensed under Apache 2.0. The included LICENSE applies to those materials. Refer to the corresponding model cards for intended use and limitations.
+https://huggingface.co/HuggingFaceTB/SmolLM2-360M
+https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+The anonymous research scripts accompany this evaluation. No affiliation with or endorsement by the model publisher is implied.

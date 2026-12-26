@@ -1,0 +1,3 @@
+* text=auto eol=lf
+detector/** -text
+reports/*.png binary
