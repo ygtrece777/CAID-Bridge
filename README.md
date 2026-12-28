@@ -1,65 +1,46 @@
 # CAID-Bridge
 
-**Zero-shot detection of LLM-generated text with a moment-matched reference.** This repository contains the inference code and analyses for research revision R5. It is a private working project. The paper has not been submitted to a leaderboard.
+CAID-Bridge scores a passage for evidence of LLM generation using a frozen base model and its instruction-tuned counterpart. This repository implements the R7 detector described in manuscript revision R7.20.
 
-Two frozen observers score the same passage with full and local context. Matching their moments separates some changes in confidence from residual token preference. The detector reports three signed scores. Larger values favor generation. None of the scores is a probability of authorship.
+![CAID-Bridge scoring diagram](reports/method.png)
 
-| Output | Meaning | Required information |
-|---|---|---|
-| `S` | Original adaptive CAID-Bridge score | Text only |
-| `D` | Change in mean token evidence after the first 32 scored positions | Text only, designed for news |
-| `policy` | Use D for known news and S otherwise | A domain indicator assigned before scoring |
+## Run the detector
 
-## Run offline
+Use the SmolLM2-360M [base](https://huggingface.co/HuggingFaceTB/SmolLM2-360M) and [instruction](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct) checkpoints with their shared tokenizer. Each local model directory should contain the model weights, configuration and tokenizer. The [tested packages](detector/requirements.txt) target Python 3.11 and an NVIDIA GPU with BF16 support.
 
-Use Python 3.11 and an NVIDIA GPU with BF16 support. The tested environment uses PyTorch 2.9.1 for CUDA 12.8. See [the pinned versions](detector/requirements.txt). The repository excludes checkpoints, private examples and item-level scores. Retain the supplied release ZIP files separately.
-
-From the repository root in a prepared environment, restore the six model files from the separate **offline evaluation ZIP**. The script checks their hashes against the frozen manifest. It does not download models. The commands below use PowerShell.
+From the repository root, run the included synthetic example. Supply local paths for both checkpoints.
 
 ```powershell
-python -B tools/prepare.py models "PATH/CAID-Bridge-Offline-Evaluation.zip"
-python -B detector/integrity.py
-New-Item -ItemType Directory -Force scratch | Out-Null
-python -B detector/detect.py detector/demo.jsonl scratch/demo.jsonl
-python -B detector/grade.py scratch/demo.jsonl detector/demo_gold.csv scratch/demo-report.json
+python -B r7/detect.py detector/demo.jsonl predictions.jsonl --base "models/base" --instruct "models/instruct"
 ```
 
-The four synthetic records only test the software. Choose fresh output names for subsequent runs. For real input, use UTF-8 JSON Lines with exactly three strings per row, `id`, `domain` and `text`. Accepted domains are `news`, `other` and `unknown`. Each text must have at least 128 tokens, with no duplicate 128-token prefixes. The first two positions supply context, leaving 126 scored targets.
+The input is UTF-8 JSON Lines with a unique string `id` and a `text` string per record. The command normalizes whitespace, removes the benchmark's fixed summarization prompt when present, and scores the first 128 tokens. Shorter passages produce an input error. Each prediction contains the identifier and four continuous scores.
 
-The [detector directory](detector) preserves the byte-identical files of the sealed offline release except the model files. Its README describes that standalone release. Modifying checked files invalidates the manifest. Use a separate version and new manifest for future research.
+| Score | Interpretation |
+|---|---|
+| S | Passage evidence from a moment-matched reference, weighted by character coverage |
+| T | Mean surprisal of immediately repeating each observed target (Telescope) |
+| M | Mean scaled difference between late and early evidence over 56 possible boundaries |
+| F | Final score, 2S + T + M. Higher scores favor generation. |
 
-## Reproduce the six-sample analysis
+The first two tokens supply context. The remaining 126 are scoring targets. A binary decision requires a separately calibrated cutoff. The coefficients were chosen on development data and held fixed during evaluation. See the [evaluation protocol](r7/protocol.md).
 
-The **research evidence ZIP** contains the public benchmark scores needed to reproduce the tables. It is separate from the custodian kit. NumPy and Matplotlib are sufficient for this replay. The plot uses Times New Roman.
+## Results and scope
 
-```powershell
-python -B tools/prepare.py evidence "PATH/CAID-Bridge-ACL2027-R5-Evidence.zip"
-Set-Location experiments
-python -B analysis.py
-python -B macro.py
-python -B replay.py
-python -B tables.py
-python -B plot.py
-```
+The primary evaluation covered 864 human–generated pairs across six English DetectRL-X domains and three generators. Each of the 18 cells contributes equally to the mean.
 
-Compare regenerated aggregate CSVs under `experiments/results` with [the archived results](reports). Only aggregate scores are tracked. See [experimental details](experiments/README.md) for the earlier analyses and model runs. Run the lightweight checks from the repository root with `python -B -m unittest discover -s tests`.
-
-## Scope of the evidence
-
-We evaluated 64 human–machine pairs in each of six English samples. News, fiction and academic prose are crossed with two generators. All three observer families score the same documents. Tokenization changes the span for Falcon.
-
-| Observer pair | Original S | Known-domain policy |
+| Method | Mean AUROC (%) | Mean TPR at 5% empirical FPR (%) |
 |---|---:|---:|
-| SmolLM2-360M | 84.36 | 95.13 |
-| SmolLM2-1.7B | 81.86 | 92.28 |
-| Falcon-7B | 93.30 | 91.17 |
+| Original passage score S | 87.01 | 64.93 |
+| Telescope T | 89.86 | 63.31 |
+| CAID-Bridge F | 94.20 | 72.34 |
 
-Values are mean within-sample AUROC in percent. The policy needs domain metadata. Its advantage depends on the observer and editorial format. Lowercasing reduced the 360M opening contrast to 74.46 and 56.13 AUROC in the news samples. Under a nominal 1% false positive budget, this rule flagged 4 of 128 human passages. These are local experiments. Independent external evaluation is pending.
+The paired AUROC gain over Telescope was 4.34 percentage points (95% bootstrap interval 3.23 to 5.45). F led on intact news and trailed Telescope on SEO. Shifting the news window by 32 tokens removed the clear average advantage. Calibration across domains and external blind evaluation remain open. The [aggregate results](reports/r7-estimates.csv) include the component controls and uncertainty intervals.
 
-![Paired changes in news AUROC across the three observer families](reports/news.png)
+## Reproduction checks
 
-## Independent evaluation
+Recombining archived token statistics reproduced the paper scores on all 2,016 evaluation windows within absolute tolerance 1e-10. A separate end-to-end GPU run on the first six archived inputs gave a maximum absolute difference of 0.00043 in F. The public CLI batches input during inference. The published metrics use the archived evaluation pipeline.
 
-Give the custodian only the sealed offline ZIP and its digest. Keep the evidence archive and this repository separate. The custodian selects new data, keeps the labels, seals the predictions before grading and returns an aggregate report. Do not use detector scores alone to make decisions about individual writers.
+## Earlier work
 
-[Model attribution](detector/NOTICE) · [Offline protocol](detector/README.md) · [Local experiment design](experiments/protocol.md)
+The [R5 instructions](R5.md) describe the original domain-specific policy, offline evaluation and archived analyses. The R7 entry point uses the shared numerical routines in `detector/`. The [model notice](detector/NOTICE) identifies the checkpoint publishers.
